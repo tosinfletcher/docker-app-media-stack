@@ -1,0 +1,73 @@
+services:
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    restart: always
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - "8080:8080" # qBittorrent Web UI
+      - "8000:8000"
+    environment:
+      - VPN_SERVICE_PROVIDER=${VPN_SERVICE_PROVIDER}
+      - VPN_TYPE=${VPN_TYPE}
+      - WIREGUARD_PRIVATE_KEY=${WIREGUARD_PRIVATE_KEY}
+      - WIREGUARD_ADDRESSES=${WIREGUARD_ADDRESSES}
+      - SERVER_COUNTRIES=${SERVER_COUNTRIES}
+      - VPN_PORT_FORWARDING=${VPN_PORT_FORWARDING}
+      - VPN_PORT_FORWARDING_PROVIDER=${VPN_PORT_FORWARDING_PROVIDER}
+      - HTTP_CONTROL_SERVER_ADDRESS=0.0.0.0:8000
+      - HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE={"auth":"basic","username":"${GTN_USERNAME}","password":"${GTN_PASSWORD}"}
+  
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: always
+    network_mode: "service:gluetun"
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Edmonton
+      - WEBUI_PORT=8080
+    volumes:
+      - /etc/qbittorrent/config:/config
+      - /etc/qbittorrent/downloads:/downloads
+    depends_on:
+      gluetun:
+        condition: service_healthy
+  
+  qbittorent-port-sync:
+    image: mjmeli/qbittorrent-port-forward-gluetun-server:latest
+    container_name: qbittorrent-port-sync
+    restart: always
+    network_mode: "service:gluetun"
+    environment:
+      - QBT_ADDR=${QBT_ADDR}
+      - QBT_USERNAME=${QBT_USERNAME}
+      - QBT_PASSWORD=${QBT_PASSWORD}
+      - GTN_ADDR=${GLUETUN_ADDR}
+      - GTN_USERNAME=${GTN_USERNAME}
+      - GTN_PASSWORD=${GTN_PASSWORD}
+    depends_on:
+      gluetun:
+          condition: service_healthy
+      qbittorrent:
+        condition: service_started
+
+  qbittorrent-tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    restart: always
+    network_mode: "service:gluetun"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}
+      - TS_HOSTNAME=qbittorrent-node
+      - TS_STATE_DIR=/var/lib/tailscale
+    volumes:
+      - qbittorent_tailscale_state:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+
+volumes:
+  qbittorent_tailscale_state:
