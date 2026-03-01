@@ -69,6 +69,5 @@ services:
       - qbittorent_tailscale_state:/var/lib/tailscale
       - /dev/net/tun:/dev/net/tun
 
-
 volumes:
   qbittorent_tailscale_state:
