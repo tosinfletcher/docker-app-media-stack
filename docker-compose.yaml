@@ -47,7 +47,7 @@ services:
       - QBT_ADDR=${QBT_ADDR}
       - QBT_USERNAME=${QBT_USERNAME}
       - QBT_PASSWORD=${QBT_PASSWORD}
-      - GTN_ADDR=${GLUETUN_ADDR}
+      - GTN_ADDR=${GTN_ADDR}
       - GTN_USERNAME=${GTN_USERNAME}
       - GTN_PASSWORD=${GTN_PASSWORD}
     depends_on:
