@@ -1,39 +1,29 @@
 # qBittorrent with VPN Docker Setup
 
-This project provides a complete Docker-based setup for running qBittorrent with VPN protection using Gluetun as the VPN provider.
+This project provides a complete Docker-based setup for running qBittorrent with VPN protection.
 
 ## Overview
 
 This Docker Compose configuration sets up a complete torrent client environment with:
 - qBittorrent as the main torrent client
-- Gluetun as a VPN service provider (supports WireGuard and other VPN protocols)
-- Port forwarding synchronization between qBittorrent and Gluetun
+- VPN service (configured externally) for secure connectivity
 
 ## Services
 
-### 1. Gluetun VPN Service
-- **Image**: `qmcgaw/gluetun:latest`
-- **Purpose**: Provides secure VPN connectivity for qBittorrent
-- **Features**:
-  - Supports WireGuard VPN
-  - HTTP control server for configuration
-  - Port forwarding capabilities
-  - Multiple VPN service providers support
-
-### 2. qBittorrent
+### 1. qBittorrent
 - **Image**: `lscr.io/linuxserver/qbittorrent:latest`
 - **Purpose**: The main torrent client
-- **Network**: Shares network with Gluetun service
+- **Network**: Shares network with external VPN service
 - **Configuration**:
   - Web UI port: 8080
   - User ID (PUID): 1000
   - Group ID (PGID): 1000
   - Timezone: America/Edmonton
 
-### 3. qBittorrent Port Sync
+### 2. qBittorrent Port Sync
 - **Image**: `mjmeli/qbittorrent-port-forward-gluetun-server:latest`
-- **Purpose**: Synchronizes port forwarding between qBittorrent and Gluetun
-- **Network**: Shares network with Gluetun service
+- **Purpose**: Synchronizes port forwarding between qBittorrent and external VPN service
+- **Network**: Shares network with external VPN service
 
 ## Configuration Requirements
 
@@ -42,19 +32,10 @@ This Docker Compose configuration sets up a complete torrent client environment 
 Create a `.env` file in the project root with the following variables:
 
 ```env
-# Gluetun VPN Configuration
-VPN_SERVICE_PROVIDER=provider_name
-VPN_TYPE=wireguard
-WIREGUARD_PRIVATE_KEY=your_private_key
-WIREGUARD_ADDRESSES=your_addresses
-SERVER_COUNTRIES=country
-VPN_PORT_FORWARDING=on
-VPN_PORT_FORWARDING_PROVIDER=provider_name
-
-# Gluetun HTTP Control Server Authentication
-GTN_ADDR=http://localhost:8000
-GTN_USERNAME=control_username
-GTN_PASSWORD=control_password
+# VPN Service Authentication
+VPN_ADDR=http://localhost:8000
+VPN_USERNAME=control_username
+VPN_PASSWORD=control_password
 
 # qBittorrent Configuration
 QBT_ADDR=http://localhost:8080
@@ -62,10 +43,12 @@ QBT_USERNAME=admin
 QBT_PASSWORD=adminadmin #change this after first login!
 ```
 
+Note: The VPN service must be running in a separate environment or docker-compose setup. The VPN configuration variables are expected to be provided by the VPN service itself.
+
 ## Port Exposures
 
 - **8080**: qBittorrent Web UI
-- **8000**: Gluetun HTTP control server
+- **8000**: VPN service control server
 
 ## Volumes
 
@@ -77,14 +60,16 @@ QBT_PASSWORD=adminadmin #change this after first login!
 - Docker and Docker Compose
 - Properly configured environment variables
 - VPN credentials for your chosen VPN provider
+- The VPN service must be running in a separate environment or docker-compose setup
 
 ## Setup Instructions
 
 1. **Clone the repository**
 2. **Create `.env` file** with required environment variables
-3. **Run the services**: `docker-compose up -d`
-4. **Access qBittorrent**: Navigate to `http://<server_ip>:8080`
-5. **Configure VPN settings** in Gluetun via the HTTP control server
+3. **Ensure VPN service is running** (this service references a container named "vpn")
+4. **Run the services**: `docker-compose up -d`
+5. **Access qBittorrent**: Navigate to `http://<server_ip>:8080`
+6. **Configure VPN settings** in the VPN service
 
 ## Security Considerations
 
@@ -95,9 +80,6 @@ QBT_PASSWORD=adminadmin #change this after first login!
 
 ## Customization
 
-### Changing VPN Provider
-Update `VPN_SERVICE_PROVIDER` in the `.env` file to use different VPN providers supported by Gluetun.
-
 ### Modifying qBittorrent Settings
 Adjust environment variables in the `qbittorrent` service to change:
 - User ID (PUID)
@@ -106,19 +88,19 @@ Adjust environment variables in the `qbittorrent` service to change:
 - Web UI port
 
 ### Network Configuration
-The services share the Gluetun network, ensuring all traffic is routed through the VPN.
+The services share the VPN network, ensuring all traffic is routed through the VPN.
 
 ## Troubleshooting
 
 ### Common Issues
 1. **VPN connection failures**: Check VPN credentials and provider settings
-2. **Port forwarding issues**: Ensure `VPN_PORT_FORWARDING` is enabled and configured properly
+2. **Port forwarding issues**: Ensure VPN port forwarding is enabled and configured properly
 3. **Web UI not accessible**: Verify port 8080 is not blocked and qBittorrent is running
+4. **VPN container not found**: Ensure the VPN service is running in a separate environment
 
 ### Logs
 Check container logs using:
 ```bash
-docker-compose logs gluetun
 docker-compose logs qbittorrent
 docker-compose logs qbittorrent-port-sync
 ```
@@ -127,4 +109,5 @@ docker-compose logs qbittorrent-port-sync
 
 - This setup requires a valid VPN subscription for the chosen provider
 - All containers are configured to restart automatically
-- The qBittorrent service depends on Gluetun being healthy before starting
+- The qBittorrent service depends on VPN service being healthy before starting
+- The VPN service must be running in a separate docker-compose environment
