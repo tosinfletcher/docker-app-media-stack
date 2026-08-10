@@ -1,113 +1,92 @@
-# qBittorrent with VPN Docker Setup
+# Media Stack Docker Setup
 
-This project provides a complete Docker-based setup for running qBittorrent with VPN protection.
+This project provides a complete Docker-based media management stack including torrenting, indexing, and automated library management.
 
 ## Overview
 
-This Docker Compose configuration sets up a complete torrent client environment with:
-- qBittorrent as the main torrent client
-- VPN service (configured externally) for secure connectivity
+The stack consists of several integrated services:
+- **qBittorrent**: Torrent client routed through a VPN (Gluetun).
+- **qBittorrent Port Sync**: Automates port forwarding synchronization between the VPN and qBittorrent.
+- **Prowlarr**: Indexer manager that synchronizes trackers across Sonarr and Radarr.
+- **Sonarr**: TV show management and automation.
+- **Radarr**: Movie management and automation.
+- **FlareSolverr**: Proxy server to bypass Cloudflare challenges for indexers.
 
-## Services
+## Architecture & Networking
 
-### 1. qBittorrent
-- **Image**: `lscr.io/linuxserver/qbittorrent:latest`
-- **Purpose**: The main torrent client
-- **Network**: Shares network with external VPN service
-- **Configuration**:
-  - Web UI port: 8080
-  - User ID (PUID): 1000
-  - Group ID (PGID): 1000
-  - Timezone: America/Edmonton
+The stack uses two different networking strategies:
+1. **VPN Routed**: qBittorrent and the Port Sync service share the network stack of a `gluetun` container (managed externally) to ensure all traffic is encrypted and secure.
+2. **Proxy Managed**: Prowlarr, Sonarr, Radarr, and FlareSolverr are attached to an external `proxy` network, where Traefik handles SSL termination and routing via the following domains:
+   - Prowlarr: `prowlarr.tosinfletcher.com`
+   - Sonarr: `sonarr.tosinfletcher.com`
+   - Radarr: `radarr.tosinfletcher.com`
 
-### 2. qBittorrent Port Sync
-- **Image**: `mjmeli/qbittorrent-port-forward-gluetun-server:latest`
-- **Purpose**: Synchronizes port forwarding between qBittorrent and external VPN service
-- **Network**: Shares network with external VPN service
+## Services Detail
 
-## Configuration Requirements
+| Service | Image | Port (Internal) | Volume / Config | Domain |
+| :--- | :--- | :--- | :--- | :--- |
+| **qBittorrent** | `linuxserver/qbittorrent` | 8080 | `/etc/qbittorrent/config`, `/mnt/nas/data` | N/A (VPN) |
+| **Port Sync** | `mjmeli/qbittorrent-port...` | N/A | N/A | N/A (VPN) |
+| **Prowlarr** | `linuxserver/prowlarr` | 9696 | `/etc/prowlarr/config` | `prowlarr.tosinfletcher.com` |
+| **Sonarr** | `linuxserver/sonarr` | 8989 | `/etc/sonarr/config`, `/mnt/nas/data` | `sonarr.tosinfletcher.com` |
+| **Radarr** | `linuxserver/radarr` | 7878 | `/etc/radarr/config`, `/mnt/nas/data` | `radarr.tosinfletcher.com` |
+| **FlareSolverr** | `flaresolverr/flaresolverr` | N/A | N/A | Internal Only |
 
-### Environment Variables (`.env` file)
+## Configuration
 
-Create a `.env` file in the project root with the following variables:
+### Environment Variables (`.env`)
+
+The following variables are required for the Port Sync service to function correctly:
 
 ```env
-# VPN Service Authentication
-VPN_ADDR=http://localhost:8000
-VPN_USERNAME=control_username
-VPN_PASSWORD=control_password
-
-# qBittorrent Configuration
+# qBittorrent API Settings
 QBT_ADDR=http://localhost:8080
 QBT_USERNAME=admin
-QBT_PASSWORD=adminadmin #change this after first login!
+QBT_PASSWORD=your_password
+
+# Gluetun (VPN) Control Settings
+GTN_ADDR=http://localhost:8000
+GTN_USERNAME=control_username
+GTN_PASSWORD=control_password
 ```
 
-Note: The VPN service must be running in a separate environment or docker-compose setup. The VPN configuration variables are expected to be provided by the VPN service itself.
+### Storage
+- **Config**: All configuration is stored in `/etc/<service>/config`.
+- **Data**: Media and downloads are centralized at `/mnt/nas/data`.
 
-## Port Exposures
+## Deployment via Jenkins
 
-- **8080**: qBittorrent Web UI
-- **8000**: VPN service control server
+This project is deployed using a Jenkins pipeline defined in the `Jenkinsfile`. 
 
-## Volumes
+**Deployment Process:**
+1. **Environment Injection**: The pipeline injects the `.env` file from a Jenkins secret (`qbittorrent-env-file`).
+2. **Provisioning**: Automatically creates configuration directories in `/etc/` and sets ownership to User 1000:1000.
+3. **Lifecycle**: Pulls the latest images and performs a `docker compose up -d --remove-orphans --force-recreate`.
+4. **Verification**: Runs `docker compose ps` to verify service health.
+5. **Notifications**: Sends failure alerts to Pumble via webhook.
 
-- **/etc/qbittorrent/config**: qBittorrent configuration directory
-- **/etc/qbittorrent/downloads**: Download directory for torrents
-
-## Dependencies
-
-- Docker and Docker Compose
-- Properly configured environment variables
-- VPN credentials for your chosen VPN provider
-- The VPN service must be running in a separate environment or docker-compose setup
-
-## Setup Instructions
+## Setup Instructions (Manual)
 
 1. **Clone the repository**
-2. **Create `.env` file** with required environment variables
-3. **Ensure VPN service is running** (this service references a container named "vpn")
-4. **Run the services**: `docker-compose up -d`
-5. **Access qBittorrent**: Navigate to `http://<server_ip>:8080`
-6. **Configure VPN settings** in the VPN service
-
-## Security Considerations
-
-- All services are configured with restart policies set to always
-- VPN connection is required for qBittorrent to function
-- Web UI authentication is required for qBittorrent
-- Environment variables should be kept secure and not committed to version control
-
-## Customization
-
-### Modifying qBittorrent Settings
-Adjust environment variables in the `qbittorrent` service to change:
-- User ID (PUID)
-- Group ID (PGID)
-- Timezone
-- Web UI port
-
-### Network Configuration
-The services share the VPN network, ensuring all traffic is routed through the VPN.
+2. **Create a `.env` file** with the variables listed above.
+3. **Ensure external dependencies are running**:
+   - A VPN container named `gluetun`.
+   - An external Docker network named `proxy`.
+4. **Run the stack**: 
+   ```bash
+   docker compose up -d
+   ```
 
 ## Troubleshooting
 
-### Common Issues
-1. **VPN connection failures**: Check VPN credentials and provider settings
-2. **Port forwarding issues**: Ensure VPN port forwarding is enabled and configured properly
-3. **Web UI not accessible**: Verify port 8080 is not blocked and qBittorrent is running
-4. **VPN container not found**: Ensure the VPN service is running in a separate environment
-
 ### Logs
-Check container logs using:
+Check logs for specific services:
 ```bash
-docker-compose logs qbittorrent
-docker-compose logs qbittorrent-port-sync
+docker compose logs -f qbittorrent
+docker compose logs -f prowlarr
 ```
 
-## Notes
-
-- This setup requires a valid VPN subscription for the chosen provider
-- All containers are configured to restart automatically
-- The qBittorrent service depends on VPN service being healthy before starting
-- The VPN service must be running in a separate docker-compose environment
+### Common Issues
+- **VPN Failures**: If qBittorrent is unreachable, verify the `gluetun` container status.
+- **Traefik 404/502**: Ensure the `proxy` network exists and Traefik is running.
+- **Permissions**: If services cannot write to config, ensure `/etc/<service>/config` is owned by UID 1000.
