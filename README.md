@@ -10,7 +10,7 @@ The stack consists of several integrated services:
 - **Prowlarr**: Indexer manager that synchronizes trackers across Sonarr and Radarr.
 - **Sonarr**: TV show management and automation.
 - **Radarr**: Movie management and automation.
-- **Jellyseerr**: Request management for Sonarr and Radarr.
+- **seerr**: Request management for Sonarr and Radarr.
 - **FlareSolverr**: Proxy server to bypass Cloudflare challenges for indexers.
 
 ## Architecture & Networking
@@ -21,7 +21,7 @@ The stack uses two different networking strategies:
    - Prowlarr: `prowlarr.tosinfletcher.com`
    - Sonarr: `sonarr.tosinfletcher.com`
    - Radarr: `radarr.tosinfletcher.com`
-   - Jellyseerr: `jellyseerr.tosinfletcher.com`
+   - seerr: `seerr.tosinfletcher.com`
 
 ## Services Detail
 
@@ -32,7 +32,7 @@ The stack uses two different networking strategies:
 | **Prowlarr** | `linuxserver/prowlarr` | 9696 | `/etc/prowlarr/config` | `prowlarr.tosinfletcher.com` |
 | **Sonarr** | `linuxserver/sonarr` | 8989 | `/etc/sonarr/config`, `/mnt/nas/data` | `sonarr.tosinfletcher.com` |
 | **Radarr** | `linuxserver/radarr` | 7878 | `/etc/radarr/config`, `/mnt/nas/data` | `radarr.tosinfletcher.com` |
-| **Jellyseerr** | `fallenbagel/jellyseerr` | 5055 | `/etc/jellyseerr/config` | `jellyseerr.tosinfletcher.com` |
+| **seerr** | `seerr/seerr` | 5055 | `/etc/seerr/config` | `seerr.tosinfletcher.com` |
 | **FlareSolverr** | `flaresolverr/flaresolverr` | N/A | N/A | Internal Only |
 
 ## Configuration
@@ -66,7 +66,7 @@ This project is deployed using a Jenkins pipeline defined in the `Jenkinsfile`.
 2. **Provisioning**: Automatically creates configuration directories in `/etc/` and sets ownership to User 1000:1000.
 ```bash
 # Create configuration directories and set permissions for all services
-for service in qbittorrent prowlarr sonarr radarr jellyseerr; do
+for service in qbittorrent prowlarr sonarr radarr seerr; do
   sudo mkdir -p "/etc/${service}/config"
   sudo chown -R 1000:1000 "/etc/${service}"
   sudo chmod -R 755 "/etc/${service}"
