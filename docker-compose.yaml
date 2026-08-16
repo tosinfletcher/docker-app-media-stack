@@ -13,7 +13,7 @@ services:
       - /etc/qbittorrent/config:/config
       - /mnt/nas/data:/data
 
-  qbittorent-port-sync:
+  qbittorrent-port-sync:
     image: mjmeli/qbittorrent-port-forward-gluetun-server:latest
     container_name: qbittorrent-port-sync
     restart: always
