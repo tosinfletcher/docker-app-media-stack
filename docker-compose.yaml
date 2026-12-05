@@ -3,130 +3,131 @@ services:
     image: lscr.io/linuxserver/qbittorrent:latest
     container_name: qbittorrent
     restart: always
-    network_mode: "container:gluetun"
+    network_mode: "container:${GLUETUN_CONTAINER:-gluetun}"
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Edmonton
-      - WEBUI_PORT=8080
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
+      - WEBUI_PORT=${WEBUI_PORT:-8080}
     volumes:
-      - /etc/qbittorrent/config:/config
-      - /mnt/nas/data:/data
+      - ${BASE_ETC:-/etc}/qbittorrent/config:/config
+      - ${DATA_DIR:-/mnt/nas/data}:/data
 
   qbittorrent-port-sync:
     image: mjmeli/qbittorrent-port-forward-gluetun-server:latest
     container_name: qbittorrent-port-sync
     restart: always
-    network_mode: "container:gluetun"
+    network_mode: "container:${GLUETUN_CONTAINER:-gluetun}"
     environment:
-      - QBT_ADDR=${QBT_ADDR}
-      - QBT_USERNAME=${QBT_USERNAME}
-      - QBT_PASSWORD=${QBT_PASSWORD}
-      - GTN_ADDR=${GTN_ADDR}
-      - GTN_USERNAME=${GTN_USERNAME}
-      - GTN_PASSWORD=${GTN_PASSWORD}
+      - QBT_ADDR=${QBT_ADDR:?Set QBT_ADDR in .env}
+      - QBT_USERNAME=${QBT_USERNAME:?Set QBT_USERNAME in .env}
+      - QBT_PASSWORD=${QBT_PASSWORD:?Set QBT_PASSWORD in .env}
+      - GTN_ADDR=${GTN_ADDR:?Set GTN_ADDR in .env}
+      - GTN_USERNAME=${GTN_USERNAME:?Set GTN_USERNAME in .env}
+      - GTN_PASSWORD=${GTN_PASSWORD:?Set GTN_PASSWORD in .env}
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
     container_name: prowlarr
     restart: always
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Edmonton
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
     volumes:
-      - /etc/prowlarr/config:/config
+      - ${BASE_ETC:-/etc}/prowlarr/config:/config
     networks:
       - proxy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.tosinfletcher.com`)"
-      - "traefik.http.routers.prowlarr.entrypoints=https"
+      - "traefik.http.routers.prowlarr.rule=Host(`${PROWLARR_HOST:?Set PROWLARR_HOST in .env}`)"
+      - "traefik.http.routers.prowlarr.entrypoints=${TRAEFIK_ENTRYPOINT:-https}"
       - "traefik.http.routers.prowlarr.tls=true"
-      - "traefik.http.routers.prowlarr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.prowlarr.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-cloudflare}"
       - "traefik.http.routers.prowlarr.service=prowlarr"
       - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-proxy}"
   
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
     restart: always
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Edmonton
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
     volumes:
-      - /etc/sonarr/config:/config
-      - /mnt/nas/data:/data
+      - ${BASE_ETC:-/etc}/sonarr/config:/config
+      - ${DATA_DIR:-/mnt/nas/data}:/data
     networks:
       - proxy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.sonarr.rule=Host(`sonarr.tosinfletcher.com`)"
-      - "traefik.http.routers.sonarr.entrypoints=https"
+      - "traefik.http.routers.sonarr.rule=Host(`${SONARR_HOST:?Set SONARR_HOST in .env}`)"
+      - "traefik.http.routers.sonarr.entrypoints=${TRAEFIK_ENTRYPOINT:-https}"
       - "traefik.http.routers.sonarr.tls=true"
-      - "traefik.http.routers.sonarr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.sonarr.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-cloudflare}"
       - "traefik.http.routers.sonarr.service=sonarr"
       - "traefik.http.services.sonarr.loadbalancer.server.port=8989"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-proxy}"
   
   radarr:
     image: lscr.io/linuxserver/radarr:latest
     container_name: radarr
     restart: always
     environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=America/Edmonton
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-Etc/UTC}
     volumes:
-      - /etc/radarr/config:/config
-      - /mnt/nas/data:/data
+      - ${BASE_ETC:-/etc}/radarr/config:/config
+      - ${DATA_DIR:-/mnt/nas/data}:/data
     networks:
       - proxy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.radarr.rule=Host(`radarr.tosinfletcher.com`)"
-      - "traefik.http.routers.radarr.entrypoints=https"
+      - "traefik.http.routers.radarr.rule=Host(`${RADARR_HOST:?Set RADARR_HOST in .env}`)"
+      - "traefik.http.routers.radarr.entrypoints=${TRAEFIK_ENTRYPOINT:-https}"
       - "traefik.http.routers.radarr.tls=true"
-      - "traefik.http.routers.radarr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.radarr.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-cloudflare}"
       - "traefik.http.routers.radarr.service=radarr"
       - "traefik.http.services.radarr.loadbalancer.server.port=7878"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-proxy}"
   
   seerr:
     image: seerr/seerr:latest
     container_name: seerr
     restart: always
     environment:
-      - LOG_LEVEL=info
-      - TZ=America/Edmonton
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - TZ=${TZ:-Etc/UTC}
     volumes:
-      - /etc/seerr/config:/app/config
+      - ${BASE_ETC:-/etc}/seerr/config:/app/config
     networks:
       - proxy
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.seerr.rule=Host(`seerr.tosinfletcher.com`)" # Adjust subdomain as preferred
-      - "traefik.http.routers.seerr.entrypoints=https"
+      - "traefik.http.routers.seerr.rule=Host(`${SEERR_HOST:?Set SEERR_HOST in .env}`)"
+      - "traefik.http.routers.seerr.entrypoints=${TRAEFIK_ENTRYPOINT:-https}"
       - "traefik.http.routers.seerr.tls=true"
-      - "traefik.http.routers.seerr.tls.certresolver=cloudflare"
+      - "traefik.http.routers.seerr.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-cloudflare}"
       - "traefik.http.routers.seerr.service=seerr"
       - "traefik.http.services.seerr.loadbalancer.server.port=5055"
-      - "traefik.docker.network=proxy"
+      - "traefik.docker.network=${TRAEFIK_NETWORK:-proxy}"
   
   flaresolverr:
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr
     restart: always
     environment:
-      - LOG_LEVEL=info
+      - LOG_LEVEL=${LOG_LEVEL:-info}
       - LOG_HTML=false
       - CAPTCHA_SOLVER=none
-      - TZ=America/Edmonton
+      - TZ=${TZ:-Etc/UTC}
     networks:
       - proxy
 
 networks:
   proxy:
+    name: ${TRAEFIK_NETWORK:-proxy}
     external: true
