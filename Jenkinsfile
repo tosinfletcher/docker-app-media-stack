@@ -11,7 +11,6 @@ pipeline {
         COMPOSE_PROJECT_NAME = 'docker-app-media-stack'
         // Define the compose file path relative to the workspace root
         COMPOSE_FILE = 'docker-compose.yaml'
-        BASE_ETC = '/etc'
     }
 
     options {
@@ -37,22 +36,21 @@ pipeline {
                         echo "[+] Injecting .env from Jenkins secret"
                         cp "${ENV_FILE}" .env
 
+                        echo "[+] Loading deployment variables from .env..."
+                        set -a
+                        . ./.env
+                        set +a
+
                         echo "[+] Creating configuration directories for services..."
-                        mkdir -p ${env.BASE_ETC}/qbittorrent/config
-                        mkdir -p ${env.BASE_ETC}/prowlarr/config
-                        mkdir -p ${env.BASE_ETC}/sonarr/config
-                        mkdir -p ${env.BASE_ETC}/radarr/config
+                        for service in qbittorrent prowlarr sonarr radarr seerr; do
+                            mkdir -p "\${BASE_ETC:-/etc}/\${service}/config"
+                        done
 
-                        echo "[+] Setting ownership and permissions for Host User 1000..."
-                        chown -R 1000:1000 ${env.BASE_ETC}/qbittorrent
-                        chown -R 1000:1000 ${env.BASE_ETC}/prowlarr
-                        chown -R 1000:1000 ${env.BASE_ETC}/sonarr
-                        chown -R 1000:1000 ${env.BASE_ETC}/radarr
-
-                        chmod -R 755 ${env.BASE_ETC}/qbittorrent/config
-                        chmod -R 755 ${env.BASE_ETC}/prowlarr/config
-                        chmod -R 755 ${env.BASE_ETC}/sonarr/config
-                        chmod -R 755 ${env.BASE_ETC}/radarr/config
+                        echo "[+] Setting ownership and permissions for \${PUID:-1000}:\${PGID:-1000}..."
+                        for service in qbittorrent prowlarr sonarr radarr; do
+                            chown -R "\${PUID:-1000}:\${PGID:-1000}" "\${BASE_ETC:-/etc}/\${service}"
+                            chmod -R 755 "\${BASE_ETC:-/etc}/\${service}/config"
+                        done
 
                         echo "[+] Pulling latest images..."
                         docker compose -f ${env.COMPOSE_FILE} pull
@@ -77,7 +75,7 @@ pipeline {
     post {
         always {
             echo 'Pipeline finished.'
-            // Optional: Clean up workspace if desired.
+            sh 'rm -f .env'
             cleanWs()
         }
         success {
