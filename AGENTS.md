@@ -33,7 +33,7 @@ Everything environment-specific must flow from `.env` via `${VAR}` or
 | `docker-compose.yaml` | Service definitions — all env-specific bits templated |
 | `.env.example` | Canonical list of every variable + defaults; keep in sync |
 | `.env` | User's real values — **gitignored, never commit** |
-| `Jenkinsfile` | CI deploy: injects `.env` from Jenkins file credential `qbittorrent-env-file`, sources it, provisions `${BASE_ETC}/<service>/config`, then `docker compose up` |
+| `Jenkinsfile` | CI deploy via `tosinlab-jenkinslib`: `checkoutRepo` → `composeDeploy(envFile: qbittorrent-env-file, preDeploy: '''<host-path staging>''')` — sources the injected `.env`, provisions `${BASE_ETC}/<service>/config` with `PUID:PGID`, then `pull` + `up -d --force-recreate`; `pipelineDefaults` cleanup + Pumble alert |
 | `README.md` | User-facing docs |
 
 ## Jenkinsfile gotchas
@@ -42,12 +42,20 @@ Everything environment-specific must flow from `.env` via `${VAR}` or
    variable set from `.env.example`** (hostnames, paths, identity, creds) —
    historically it only held the `QBT_*`/`GTN_*` credentials, and the `:?`
    required vars in compose will fail the deploy without the rest.
-2. The deploy shell block is a Groovy triple-quoted GString. **Groovy
-   interpolates `${...}` before the shell ever sees it.** Any shell-level
-   variable or `:-default` expansion must be written `\${VAR:-default}` inside
-   `sh """..."""` — a bare `${BASE_ETC:-/etc}` is a Groovy syntax error and
-   the pipeline will fail to compile. Only `${env.X}` and `${ENV_FILE}`
-   belong unescaped.
+2. The deploy body is passed to the library as `preDeploy: '''...'''` — a Groovy
+   triple-quoted **single**-quoted string. Bare `${BASE_ETC:-/etc}` is correct and
+   expands in the shell; writing `\${...}` is a bug (the literal `\$` reaches bash
+   and kills the expansion). Never use interpolated `sh """` — the old GString
+   `\$`-escaping dance is gone; values cross into shell only via the sourced
+   `.env` and `withEnv`.
+3. **Pipeline = shared library.** `Jenkinsfile` opens with
+   `@Library('tosinlab-jenkinslib') _` and composes library steps only
+   (`checkoutRepo`/`composeDeploy`/`pipelineDefaults`); no inlined deploy,
+   credential, cleanup, or alert code. Missing capability → change the library
+   (`~/Projects/jenkins-shared-library`; contract change).
+4. **Docs move with the code, same change set.** Any change to compose vars,
+   defaults, pipeline behaviour, or credentials updates `README.md` **and this
+   `AGENTS.md`** in the same change set, before handoff.
 
 ## External prerequisites (not managed by this repo)
 

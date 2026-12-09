@@ -1,73 +1,46 @@
+@Library('tosinlab-jenkinslib') _
+
 pipeline {
     agent any
+
+    options {
+        skipDefaultCheckout()
+    }
 
     parameters {
         string(name: 'BRANCH_NAME', defaultValue: 'main', description: 'Branch to deploy')
     }
 
     environment {
-        JENKINS_JOB_WEBHOOK_URL = credentials('jenkins-job-webhook-url')
-        // Set COMPOSE_PROJECT_NAME to avoid conflicts in other compose projects run nearby
-        COMPOSE_PROJECT_NAME = 'docker-app-media-stack'
-        // Define the compose file path relative to the workspace root
-        COMPOSE_FILE = 'docker-compose.yaml'
-    }
-
-    options {
-        // Prevent the first automatic checkout
-        skipDefaultCheckout()
+        APP_NAME = 'docker-app-media-stack'
     }
 
     stages {
         stage('Checkout') {
             steps {
-                deleteDir() // clean start to avoid partial git dirs
-                checkout scm
+                checkoutRepo(repo: env.APP_NAME)
             }
         }
-
-        stage('Deploy with Docker Compose') {
+        stage('Deploy') {
             steps {
-                echo "Deploying Media Stack using ${env.COMPOSE_FILE}..."
-                withCredentials([
-                    file(credentialsId: 'qbittorrent-env-file', variable: 'ENV_FILE')
-                ]) {
-                    sh """
-                        echo "[+] Injecting .env from Jenkins secret"
-                        cp "${ENV_FILE}" .env
-
-                        echo "[+] Loading deployment variables from .env..."
+                composeDeploy(
+                    project: env.APP_NAME,
+                    composeFile: 'docker-compose.yaml',
+                    envFile: 'qbittorrent-env-file',
+                    preDeploy: '''
+                        set -e
                         set -a
                         . ./.env
                         set +a
-
-                        echo "[+] Creating configuration directories for services..."
                         for service in qbittorrent prowlarr sonarr radarr seerr; do
-                            mkdir -p "\${BASE_ETC:-/etc}/\${service}/config"
+                            mkdir -p "${BASE_ETC:-/etc}/${service}/config"
                         done
-
-                        echo "[+] Setting ownership and permissions for \${PUID:-1000}:\${PGID:-1000}..."
                         for service in qbittorrent prowlarr sonarr radarr; do
-                            chown -R "\${PUID:-1000}:\${PGID:-1000}" "\${BASE_ETC:-/etc}/\${service}"
-                            chmod -R 755 "\${BASE_ETC:-/etc}/\${service}/config"
+                            chown -R "${PUID:-1000}:${PGID:-1000}" "${BASE_ETC:-/etc}/${service}"
+                            chmod -R 755 "${BASE_ETC:-/etc}/${service}/config"
                         done
-
-                        echo "[+] Pulling latest images..."
-                        docker compose -f ${env.COMPOSE_FILE} pull
-
-                        echo "[+] Starting Media Stack Services..."
-                        # Use -d for detached mode
-                        docker compose -f ${env.COMPOSE_FILE} up -d --remove-orphans --force-recreate
-                    """
-                }
-            }
-        }
-
-        stage('Post-Deploy Check') {
-            steps {
-                echo "[+] Verifying running containers for project ${env.COMPOSE_PROJECT_NAME}..."
-                // Basic check to see if containers are running
-                sh "docker compose -f ${env.COMPOSE_FILE} ps"
+                    ''',
+                    ps: true)
             }
         }
     }
@@ -75,22 +48,14 @@ pipeline {
     post {
         always {
             echo 'Pipeline finished.'
-            sh 'rm -f .env'
-            cleanWs()
+            pipelineDefaults()
         }
         success {
             echo 'Deployment successful!'
         }
         failure {
             echo 'Deployment failed.'
-            // Send failure notification to pumble
-            sh """
-                curl -X POST -H 'Content-type: application/json' \\
-                --data '{
-                    "text": "🚨 Build Failed! Job: `${env.JOB_NAME}` Build: `${env.BUILD_NUMBER}`. Check logs: ${env.BUILD_URL}"
-                }' \\
-                ${JENKINS_JOB_WEBHOOK_URL}
-            """
+            pipelineDefaults(phase: 'failure')
         }
     }
 }
