@@ -72,12 +72,15 @@ docker compose --env-file .env config --quiet
 
 ## Deployment via Jenkins
 
-This project is deployed using a Jenkins pipeline defined in the `Jenkinsfile`. 
+The `Jenkinsfile` wraps `tosinlab-jenkinslib`:
 
-**Deployment Process:**
-1. **Environment Injection**: The pipeline injects the `.env` file from a Jenkins file credential (`qbittorrent-env-file`). **This secret must contain the full variable set from `.env.example`**, not just the `QBT_*`/`GTN_*` credentials — the required `PROWLARR_HOST`, `SONARR_HOST`, `RADARR_HOST`, and `SEERR_HOST` values are hard-fail (`:?`) in the compose file, so a credentials-only secret will fail the deploy.
-2. **Provisioning**: Creates configuration directories at `${BASE_ETC}/<service>/config` (values sourced from the injected `.env`) and sets ownership to `${PUID}:${PGID}`.
-```bash
+1. `checkoutRepo(repo: 'docker-app-media-stack')` — clone `BRANCH_NAME` (default `main`).
+2. `composeDeploy(composeFile: 'docker-compose.yaml', envFile: 'qbittorrent-env-file', preDeploy: <host staging>, ps: true)` — inject the env file, then stage host config dirs: `mkdir -p ${BASE_ETC:-/etc}/{qbittorrent,prowlarr,sonarr,radarr,seerr}/config` and `chown -R ${PUID}:${PGID}` + `chmod -R 755` for the four arr services (values read from the injected `.env`), then `pull` → `up -d --remove-orphans --force-recreate` → `ps`.
+3. `post` — `pipelineDefaults()` cleans the workspace and removes `.env`; failure posts the Pumble alert.
+
+⚠️ The `qbittorrent-env-file` credential must carry the full `.env.example` variable set — `PROWLARR_HOST`/`SONARR_HOST`/`RADARR_HOST`/`SEERR_HOST` are required (`:?` hard-fails in compose) and `PUID`/`PGID` drive the chown. If you change `PUID`/`PGID`, existing data under the mount points needs a manual `chown`.
+
+Credentials: `github-access-token`, `qbittorrent-env-file`, `jenkins-job-webhook-url`.
 # Create configuration directories and set permissions for all services
 set -a; . ./.env; set +a
 for service in qbittorrent prowlarr sonarr radarr seerr; do
